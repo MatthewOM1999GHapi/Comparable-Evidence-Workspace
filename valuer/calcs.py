@@ -244,14 +244,15 @@ def adopted_rent(rows):
                 n_a=sum(1 for r in used if r["cat"] == "A"))
 
 
-def rationale(adopted: dict, rows, subject: dict, metric: str, final_value: float, overridden: bool) -> str:
+def rationale(adopted: dict, rows, subject: dict, metric: str, final_value: float, overridden: bool, as_at=None) -> str:
     if not adopted:
         return "No weighted evidence is available: include at least one comparable with a weight above zero."
     used = [r for r in rows if r["ref"] in adopted["refs"]]
     top = sorted(used, key=lambda r: -r["weight"])[:3]
     unit = "Zone A" if metric == "zone_a" else "overall"
     cats = f"{adopted['n_a']} Category A and {adopted['n'] - adopted['n_a']} Category B comparables"
-    txt = (f"The adjusted evidence ranges from £{adopted['min']:.2f} to £{adopted['max']:.2f} per sq ft {unit} "
+    when = f"As at {as_at:%d %B %Y}, t" if as_at else "T"
+    txt = (f"{when}he adjusted evidence ranges from £{adopted['min']:.2f} to £{adopted['max']:.2f} per sq ft {unit} "
            f"(median £{adopted['median']:.2f}) across {cats}. Weighting completed, direct lettings most heavily "
            f"({', '.join(r['ref'] for r in top)} carry the greatest weight) gives £{adopted['value']:.2f} per sq ft. ")
     if overridden:

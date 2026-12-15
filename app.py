@@ -2,7 +2,7 @@ import html as _html
 import json
 import os
 import re
-from datetime import datetime
+from datetime import date, datetime
 
 import pandas as pd
 import streamlit as st
@@ -375,7 +375,7 @@ def scout_table_html(rows) -> str:
     return h + "</tbody></table></div>"
 
 
-def derived_flags(rows, za, cls):
+def derived_flags(rows, za, cls, today=None):
     """Deterministic market/evidence flags (used offline and alongside any AI flags)."""
     cats = [r["cat"] for r in rows]
     f = []
@@ -384,7 +384,7 @@ def derived_flags(rows, za, cls):
     n_ask = sum(1 for r in rows if r["comp"].get("basis") == "Asking / quoting")
     if n_ask:
         f.append(f"{n_ask} asking/quoting comparable(s): quoting rents typically exceed achieved rents once incentives are agreed.")
-    old = [r["ref"] for r in rows if (calcs.months_ago(r["comp"].get("date")) or 0) > 12]
+    old = [r["ref"] for r in rows if (calcs.months_ago(r["comp"].get("date"), today) or 0) > 12]
     if old:
         f.append(f"Historic evidence ({', '.join(old)}) is over 12 months old — check the time adjustment against market movement.")
     nodate = [r["ref"] for r in rows if not r["comp"].get("date") and r["cat"] != "C"]
@@ -424,7 +424,7 @@ CALC_DEFAULTS = dict(
 _k = _env_key()
 DEFAULTS = dict(
     api_key_input=_k, mode=MODE_AI if _k else MODE_OFF, asset_class="Office", growth_pa=2.0, discount_on=False,
-    discount_rate=7.0, anonymise=True, add_mode=ADD, subject_base=ev.blank_subject(), subject_ver=0, comps_base=[],
+    discount_rate=7.0, anonymise=True, val_date=date.today(), add_mode=ADD, subject_base=ev.blank_subject(), subject_ver=0, comps_base=[],
     comps_ver=0, adj_base={}, adj_ver=0, adj_refs=None, ai_flags=[], ai_checks=[], s_class=ev.SCOUT_CLASSES[1],
     s_loc="Belfast BT1", s_size="3,000 - 8,000 sq ft", s_deal=ev.DEAL_TYPES[0], sample_pick=list(ev.SAMPLE_COMPS)[0],
     ov_on=False, ov_val=0.0, last_push=None, import_ver=0, **CALC_DEFAULTS)
@@ -510,6 +510,8 @@ with st.sidebar:
     html('<div class="sb-h">Analysis settings</div>')
     st.number_input("Rental growth for time adjustments (% pa)", -10.0, 20.0, step=0.5, key="growth_pa",
                     help="Used to suggest date/time adjustments. Click 'Reset to suggestions' on the Analysis tab to re-apply.")
+    st.date_input("Valuation date", key="val_date", format="DD/MM/YYYY",
+                  help="'As at' date: drives Category A (≤12 months old), time adjustments and the exports.")
     st.toggle("Discounted net effective rent", key="discount_on",
               help="Off = incentives spread straight-line over the term certain to first break.")
     if ss.discount_on:
@@ -640,7 +642,7 @@ with t_ev:
                     if rows_imp:
                         prev = [{"Address": r["description"], "Date": f"{r['date']:%b %Y}" if r["date"] else "",
                                  "Basis": r["basis"], "Similarity": r["similarity"], "Sq ft": r["area_sqft"],
-                                 "Rent £ pa": r["headline_rent_pa"], "Cat": calcs.rics_category(r)[0],
+                                 "Rent £ pa": r["headline_rent_pa"], "Cat": calcs.rics_category(r, ss.val_date)[0],
                                  "Confidential": "🔒" if r["confidential"] else ""} for r in rows_imp]
                         st.dataframe(prev, hide_index=True, width="stretch", height=min(38 * len(prev) + 40, 320))
                         cats_ = [p_["Cat"] for p_ in prev]
@@ -680,7 +682,7 @@ with t_ev:
                         s_engine = "Offline sample (SYNTHETIC — not live listings)"
                 ss.scout = dict(rows=s_rows, raw=s_raw, links=s_links, live=s_live, engine=s_engine, params=sp, msg=s_msg)
                 was_empty = not current_comps()
-                add_evidence(ev.rows_from_scout(s_rows), "scouted Category B comparables", subject=ev.subject_from_scout(sp))
+                add_evidence(ev.rows_from_scout(s_rows, ss.val_date), "scouted Category B comparables", subject=ev.subject_from_scout(sp))
                 if was_empty or ss.add_mode == REPLACE:
                     queue(asset_class=ev.SCOUT_TO_CLASS[sp["cls"]])
                 st.rerun()
@@ -790,8 +792,8 @@ cls = ss.asset_class
 # ANALYSIS (computed once, shown on the Analysis tab, used by calculators and exports)
 # =========================================================
 def init_adj(c):
-    s_ = calcs.suggest_adjustments(subject, c, ss.growth_pa)
-    cat_ = calcs.rics_category(c)[0]
+    s_ = calcs.suggest_adjustments(subject, c, ss.growth_pa, ss.val_date)
+    cat_ = calcs.rics_category(c, ss.val_date)[0]
     return dict(desc=c.get("description", ""), reasons=s_["reasons"], weight=calcs.default_weight(cat_),
                 include=cat_ != "C", **{k: s_[k] for k in calcs.ADJ_KEYS})
 
@@ -848,24 +850,24 @@ for r_ in edited_adj.to_dict("records"):
 ss.adj_current = adj_current
 for c in comps:  # live suggestion text for the detail view and exports
     if c["ref"] in adj_current:
-        adj_current[c["ref"]]["reasons"] = calcs.suggest_adjustments(subject, c, ss.growth_pa)["reasons"]
+        adj_current[c["ref"]]["reasons"] = calcs.suggest_adjustments(subject, c, ss.growth_pa, ss.val_date)["reasons"]
 
-rows, za = calcs.analyse(comps, subject, cls, adj_current, disc)
+rows, za = calcs.analyse(comps, subject, cls, adj_current, disc, ss.val_date)
 adopted = calcs.adopted_rent(rows)
 ss._last_adopted = adopted["value"] if adopted else None
 final = (ss.ov_val if ss.ov_on and ss.ov_val > 0 else (adopted["value"] if adopted else 0.0))
 overridden = bool(ss.ov_on and ss.ov_val > 0)
 rent_area = (fnum(subject.get("itza_sqft")) if za else fnum(subject.get("area_sqft"))) or 0.0
 unit = "Zone A £/sq ft" if za else "£/sq ft"
-rationale = calcs.rationale(adopted, rows, subject, "zone_a" if za else "overall", final, overridden)
-flags = list(ss.ai_flags) + derived_flags(rows, za, cls)
+rationale = calcs.rationale(adopted, rows, subject, "zone_a" if za else "overall", final, overridden, as_at=ss.val_date)
+flags = list(ss.ai_flags) + derived_flags(rows, za, cls, ss.val_date)
 checks = ss.ai_checks or ev.CLASS_CHECKS[cls]
 
 with t_an:
     if comps:
         with kpi_box:
             cats = [r["cat"] for r in rows]
-            html(f'<span class="chip solid">🏷️ {esc(cls)}</span><span class="chip">Basis: {"Zone A (ITZA)" if za else "overall £/sq ft"}</span>'
+            html(f'<span class="chip solid">📅 As at {ss.val_date:%d %b %Y}</span><span class="chip solid">🏷️ {esc(cls)}</span><span class="chip">Basis: {"Zone A (ITZA)" if za else "overall £/sq ft"}</span>'
                  f'<span class="chip">NER: {"discounted at %g%%" % disc if disc else "straight-line to first break"}</span>')
             k1, k2, k3, k4 = st.columns(4)
             k1.markdown(card("Subject", f"{fnum(subject.get('area_sqft')):,.0f} sq ft",
@@ -1095,7 +1097,7 @@ with t_out:
                 report = ex.build_report(subject=subject, rows=rows, metric="zone_a" if za else "overall", adopted=adopted,
                                          adopted_value=final, overridden=overridden, rationale=rationale, asset_class=cls,
                                          flags=flags, checks=checks, settings=dict(growth_pa=ss.growth_pa, discount_rate=disc),
-                                         anonymise=ss.anonymise)
+                                         anonymise=ss.anonymise, today=ss.val_date)
                 stamp = datetime.now().strftime("%Y%m%d")
                 try:
                     st.download_button("📄 Word — Comparable Evidence Schedule & Rental Analysis (.docx)", ex.build_docx(report),
@@ -1114,7 +1116,7 @@ with t_out:
             job_json = ev.job_to_json(subject_raw, comps, {r: {k: v for k, v in a.items() if k != "reasons"} for r, a in adj_current.items()},
                                       cls, ss.ov_val if overridden else None,
                                       dict(growth_pa=ss.growth_pa, discount_on=ss.discount_on, discount_rate=ss.discount_rate,
-                                           anonymise=ss.anonymise))
+                                           anonymise=ss.anonymise, val_date=ss.val_date.isoformat()))
             st.download_button("💾 Save job (.json)", job_json, f"comparable_job_{datetime.now():%Y%m%d_%H%M}.json",
                                "application/json", width="stretch", disabled=not comps)
             jf = st.file_uploader("Load a saved job", type=["json"], key=f"job_up_{ss.get('job_ver', 0)}")
@@ -1142,6 +1144,8 @@ with t_out:
                 for k in ("growth_pa", "discount_on", "discount_rate", "anonymise"):
                     if k in job["settings"]:
                         ss[k] = job["settings"][k]
+                if calcs.to_date(job["settings"].get("val_date")):
+                    ss.val_date = calcs.to_date(job["settings"]["val_date"])
                 ss.job_ver = ss.get("job_ver", 0) + 1
                 ss.flash = f"Loaded saved job: {len(job['comps'])} comparables."
 

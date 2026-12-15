@@ -136,3 +136,18 @@ def test_itza_halving_back():
     assert [z[0] for z in zones] == ["Zone A", "Zone B", "Zone C", "Remainder"]
     shallow, _ = calcs.itza(15, 20)
     assert shallow == pytest.approx(300)
+
+
+def test_valuation_date_drives_category_and_time_adjustment():
+    deal = _comp(date=date(2026, 9, 1))
+    assert calcs.rics_category(deal, date(2026, 12, 1))[0] == "A"
+    assert calcs.rics_category(deal, date(2027, 12, 1))[0] == "B"   # same deal, a year later as at date
+    subject = dict(description="Grade A office", area_sqft=5000)
+    assert calcs.suggest_adjustments(subject, deal, 2.0, date(2026, 10, 1))["adj_time"] == 0      # under 6 months
+    assert calcs.suggest_adjustments(subject, deal, 2.0, date(2027, 9, 1))["adj_time"] == pytest.approx(2.0)
+
+
+def test_rationale_states_valuation_date():
+    rows, _ = calcs.analyse([_comp()], {"area_sqft": 5000}, "Office", today=TODAY)
+    ad = calcs.adopted_rent(rows)
+    assert calcs.rationale(ad, rows, {}, "overall", ad["value"], False, as_at=date(2026, 12, 1)).startswith("As at 01 December 2026")

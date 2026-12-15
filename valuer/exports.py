@@ -133,6 +133,7 @@ def build_docx(report) -> bytes:
 
     heading("1. Subject property")
     table(["Item", "Detail"], [
+        ["Valuation date", f"{report['today']:%d %B %Y}"],
         ["Address / description", s.get("description") or "—"],
         ["Area (sq ft)", f"{fnum(s.get('area_sqft')):,.0f}"],
         ["ITZA (sq ft)", f"{fnum(s.get('itza_sqft')):,.0f}" if fnum(s.get("itza_sqft")) else "—"],
@@ -230,6 +231,8 @@ def build_xlsx(report) -> bytes:
     sset["A2"], sset["B2"] = "NER discount rate % pa (0 = straight-line)", dr
     sset["A3"], sset["B3"] = "Monthly rate", "=(1+B2/100)^(1/12)-1"
     sset["A4"], sset["B4"] = "Rental growth % pa (used for suggested time adjustments)", fnum(report["settings"].get("growth_pa"))
+    sset["A5"], sset["B5"] = "Valuation date (as at)", report["today"]
+    sset["B5"].number_format = "dd/mm/yyyy"
     sset["A6"] = "Formulas spread incentives over the term certain to the first break (straight-line when B2 = 0)."
     sset.column_dimensions["A"].width = 58
 

@@ -42,6 +42,8 @@ def test_docx_builds_with_all_sections(asset_class):
               "Registered Valuer checklist", "Caveats", "SYNTHETIC"):
         assert h in text
     assert "Registered Valuer" in text and "Rationale" in text
+    cells = " ".join(c.text for t in doc.tables for r in t.rows for c in r.cells)
+    assert "Valuation date" in cells and "02 December 2026" in cells
     assert len(doc.tables) >= 4
 
 
@@ -66,6 +68,7 @@ def test_xlsx_builds_with_live_formulas():
     assert "Settings!$B$2" in ws["N5"].value  # discount toggle wired in
     assert wb["Adopted rent"]["B3"].value.startswith("=IFERROR(SUM(")
     assert {"Comp schedule", "Settings", "Adopted rent"} <= set(wb.sheetnames)
+    assert wb["Settings"]["A5"].value.startswith("Valuation date") and wb["Settings"]["B5"].value.year == 2026
 
 
 def test_spreadsheet_ner_logic_matches_engine():

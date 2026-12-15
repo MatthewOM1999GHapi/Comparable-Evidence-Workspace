@@ -128,3 +128,18 @@ def test_purge_keeps_api_key():
     click(at, "Purge job data")
     assert at.session_state["api_key_input"] == "dummy-key-for-test"
     assert comps(at) == []
+
+
+def test_valuation_date_changes_categories():
+    import datetime as dt
+    at = new_app()
+    click(at, "SYNTHETIC sample deal log")
+    click(at, "Import 28 deals")
+    at.date_input(key="val_date").set_value(dt.date(2026, 12, 1))
+    run(at)
+    n_a_now = sum(1 for m in at.markdown if "Cat A</span>" in m.value)
+    at.date_input(key="val_date").set_value(dt.date(2028, 6, 1))
+    run(at)
+    n_a_later = sum(1 for m in at.markdown if "Cat A</span>" in m.value)
+    assert any("As at 01 Jun 2028" in m.value for m in at.markdown)
+    assert n_a_now > n_a_later
