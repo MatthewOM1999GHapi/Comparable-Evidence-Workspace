@@ -322,7 +322,7 @@ DEMO_SCENARIOS = {
         scout=dict(cls="Office", loc="Belfast BT1", size="3,000 - 8,000 sq ft", deal="To Let (Quoting Rents)")),
     "Shop unit — Lisburn Road, Belfast BT9 (Zone A)": dict(
         asset_class="Retail", use="Retail", direct="Lisburn Road",
-        submarkets=["Lisburn Road", "Belfast city centre retail", "Lisburn"],
+        submarkets=["Lisburn Road", "Lisburn"],
         subject=dict(description="Ground floor shop, Lisburn Road, Belfast BT9", area_sqft=1500, epc="C",
                      notes="20 ft frontage; 75 ft depth; A1 retail", itza=(75, 20)),
         scout=dict(cls="Retail", loc="Lisburn Road, Belfast BT9", size="1,200 - 1,800 sq ft", deal="To Let (Quoting Rents)")),

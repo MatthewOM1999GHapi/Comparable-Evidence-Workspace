@@ -47,6 +47,8 @@ section[data-testid="stSidebar"] input{background:rgba(255,255,255,.08)!importan
 section[data-testid="stSidebar"] [data-testid="stTextInputRootElement"],section[data-testid="stSidebar"] [data-baseweb="input"]{background:rgba(255,255,255,.08)!important;border:1px solid rgba(255,255,255,.14)!important;border-radius:10px}
 section[data-testid="stSidebar"] [data-testid="stNumberInputContainer"],section[data-testid="stSidebar"] [data-testid="stNumberInputContainer"] div,section[data-testid="stSidebar"] [data-testid="stNumberInputContainer"] button{background:rgba(255,255,255,.08)!important;border-color:rgba(255,255,255,.14)!important;color:#fff!important}
 .muted{color:var(--muted)}
+section[data-testid="stSidebar"] [data-testid="stDateInputField"],section[data-testid="stSidebar"] [data-testid="stDateInput"] [data-baseweb="input"],section[data-testid="stSidebar"] [data-testid="stDateInput"] [data-baseweb="input"] div{background:rgba(255,255,255,.08)!important;border-color:rgba(255,255,255,.14)!important}
+section[data-testid="stSidebar"] [data-testid="stDateInput"] input,section[data-testid="stSidebar"] [data-testid="stDateInput"] [role="spinbutton"],section[data-testid="stSidebar"] [data-testid="stDateInputField"] *{color:#fff!important;-webkit-text-fill-color:#fff!important}
 section[data-testid="stSidebar"] [data-testid="stAlert"]{background:rgba(255,255,255,.06)!important;border:1px solid rgba(255,255,255,.1);border-radius:12px}
 section[data-testid="stSidebar"] .stButton>button{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18)}
 section[data-testid="stSidebar"] .stButton>button:hover{background:rgba(224,79,58,.25);border-color:var(--high)}
