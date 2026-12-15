@@ -52,6 +52,26 @@ DEALS = [
     ("2026-06-05", "62 Main Street", "Bangor BT20", "Bangor", R, 1300, 19500, 5, 0, 3, 0, "Completed", 32, "D", None, "Bangor town centre; secondary", "N"),
     ("2026-10-22", "15 High Street", "Bangor BT20", "Bangor", R, 1100, 18700, 10, 5, 6, 0, "Heads agreed", 36, "C", None, "Under offer; good pitch", "N"),
     ("2026-09-09", "Market commentary — Belfast CBD offices", "Belfast", "Belfast CBD", O, None, None, None, None, None, None, "Market commentary", None, None, None, "Agency research: prime Grade A headline £25–£27 psf", "N"),
+    # ---- additional offices
+    ("2026-04-16", "5th Floor, 10 Linenhall Street", "Belfast BT2", "Belfast CBD", O, 5200, 122200, 10, 5, 9, 0, "Completed", None, "B", None, "Grade A; Linen Quarter; open plan", "N"),
+    ("2026-07-28", "Ground & 1st Floor, Ebrington Square", "Derry~Londonderry BT47", "Derry~Londonderry", O, 4800, 72000, 10, 5, 6, 0, "Completed", None, "B", None, "Refurbished heritage building; regional office", "N"),
+    # ---- additional retail (Zone A)
+    ("2026-02-11", "367 Lisburn Road", "Belfast BT9", "Lisburn Road", R, 1350, 40500, 10, 5, 3, 0, "Completed", 64, "C", None, "Good pitch; former boutique", "N"),
+    ("2026-10-08", "430 Lisburn Road", "Belfast BT9", "Lisburn Road", R, 1700, 55250, 10, 5, 6, 0, "Completed", 73, "B", None, "Prime Lisburn Road; corner frontage", "Y"),
+    ("2026-11-18", "398 Lisburn Road", "Belfast BT9", "Lisburn Road", R, 1250, 40000, 10, 0, 3, 0, "Heads agreed", 70, "C", None, "Under offer; restaurant use", "N"),
+    ("2026-10-30", "Market commentary — Lisburn Road retail", "Belfast", "Lisburn Road", R, None, None, None, None, None, None, "Market commentary", None, None, None, "Agency research: Lisburn Road Zone A £60–£75 psf; voids low", "N"),
+    ("2026-08-25", "9 Castle Lane", "Belfast BT1", "Belfast city centre retail", R, 2100, 79800, 10, 5, 9, 15000, "Completed", 110, "C", None, "Prime pedestrian link", "N"),
+    ("2026-09-30", "44 Bow Street", "Lisburn BT28", "Lisburn", R, 1600, 30400, 10, 5, 6, 0, "Completed", 44, "C", None, "Lisburn prime pitch", "N"),
+    ("2026-04-09", "21 Hill Street", "Newry BT34", "Newry", R, 1500, 27000, 10, 5, 6, 0, "Completed", 40, "C", None, "Newry core pitch", "N"),
+    ("2026-11-03", "58 Hill Street", "Newry BT34", "Newry", R, 1750, 33250, 10, 0, 0, 0, "Quoting", 44, "D", None, "Quoting only", "N"),
+    ("2026-06-19", "12 Ferryquay Street", "Derry~Londonderry BT48", "Derry~Londonderry", R, 1400, 23800, 5, 3, 3, 0, "Completed", 38, "C", None, "Walled city; good footfall", "N"),
+    ("2025-12-04", "3 Shipquay Street", "Derry~Londonderry BT48", "Derry~Londonderry", R, 1200, 19200, 5, 0, 6, 0, "Completed", 35, "D", None, "Secondary; steep street", "N"),
+    # ---- additional industrial
+    ("2026-11-12", "Unit 7, Mallusk Park, Mallusk Road", "Newtownabbey BT36", "Mallusk", I, 26000, 175500, 10, 5, 3, 0, "Completed", None, "B", 8.5, "Detached; 4 dock doors; yard c. 40%", "Y"),
+    ("2026-01-22", "Unit 15, Michelin Road", "Newtownabbey BT36", "Mallusk", I, 14000, 91000, 10, 5, 3, 0, "Completed", None, "C", 7, "Mid-terrace; 7 m eaves; shared yard", "N"),
+    ("2026-10-27", "Unit 2, Ballyhenry Road", "Newtownabbey BT36", "Mallusk", I, 30000, 199500, 15, 10, 6, 0, "Heads agreed", None, "A", 10, "New build; 10 m eaves; under offer", "N"),
+    ("2026-09-15", "Market commentary — Mallusk industrial", "Newtownabbey", "Mallusk", I, None, None, None, None, None, None, "Market commentary", None, None, None, "Agency research: modern Mallusk warehousing £6.50–£7.25 psf; supply tight", "N"),
+    ("2026-05-07", "Unit 4, Carnbane Business Park", "Newry BT35", "Newry", I, 16000, 88000, 10, 5, 3, 0, "Completed", None, "C", 7, "7 m eaves; yard; border logistics", "N"),
 ]
 
 rows = []

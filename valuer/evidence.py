@@ -64,9 +64,10 @@ def comps_df(rows) -> pd.DataFrame:
 
 def subject_df(s: dict) -> pd.DataFrame:
     df = pd.DataFrame([{k: s.get(k) for k in SUBJECT_KEYS}], columns=SUBJECT_KEYS)
+    df["epc"] = df["epc"].map(lambda v: v if v else None)
     for k in ("area_sqft", "itza_sqft", "eaves_m"):
         df[k] = pd.to_numeric(df[k], errors="coerce").fillna(0.0).astype(float)
-    for k in ("ref", "description", "epc", "notes"):
+    for k in ("ref", "description", "notes"):
         df[k] = df[k].fillna("").astype(str)
     return df
 
@@ -310,49 +311,83 @@ def parse_comp_table(text: str, origin: str = "ai"):
     return subject, comps, errs
 
 
-SAMPLE_COMPS = {
-    "Select a sample NI comparable pack...": ("", "Retail"),
-    "Pack 1: Belfast / Lisburn Retail (Lisburn Road ITZA)": (
-        """# ROLE | Ref | Description | Sq ft | Headline rent pa | Term yrs | Rent-free months | Capital contribution | Basis | Similarity | Date | Zone A £psf | Notes
-SUBJECT | S1 | Ground floor retail, Lisburn Road Belfast, 22 ft frontage | 1,650 | 0 | 0 | 0 | 0 | n/a | Direct | Nov 2026 | 0 | Subject unit, A1 retail, 1,650 sq ft ITZA basis
-COMP | C1 | Adjacent unit Lisburn Road Belfast, cafe use | 1,400 | 38,500 | 10 | 3 | 0 | Completed letting | Direct | Oct 2026 | 62 | Turnover-linked top-up of 7% above base; tenant fit-out contribution nil
-COMP | C2 | High street unit, Bow Street Lisburn | 1,800 | 32,400 | 5 | 0 | 0 | Completed letting | Adjacent | Jun 2026 | 45 | Secondary pitch to subject; service charge nil
-COMP | C3 | Belfast city centre prime pitch, Royal Avenue | 2,200 | 88,000 | 10 | 6 | 20,000 | Completed letting | Adjacent | Jan 2026 | 100 | Prime core pitch, much higher footfall than subject
-COMP | C4 | Retail park unit, Lisburn (overall rate) | 10,000 | 125,000 | 15 | 12 | 0 | Completed letting | Adjacent | Mar 2026 | 0 | Overall £/sq ft basis; service charge £2.10 psf; turnover rent flag
-COMP | C5 | Lisburn Road vacant unit quoting | 1,500 | 45,000 | 10 | 0 | 0 | Asking / quoting | Direct | Nov 2026 | 68 | Quoting only; no tenant identified
-COMP | C6 | Belfast suburban retail background commentary | 0 | 0 | 0 | 0 | 0 | Market commentary | Adjacent | Q3 2026 | 0 | Agent research: suburban Zone A £55-£70 psf""",
-        "Retail",
-    ),
-    "Pack 2: Belfast Office (CBD Grade A vs suburban vs flex)": (
-        """# ROLE | Ref | Description | Sq ft | Headline rent pa | Term yrs | Rent-free months | Capital contribution | Basis | Similarity | Date | Zone A £psf | Notes
-SUBJECT | S1 | Grade A office, Linen Quarter Belfast (CBD) | 5,000 | 0 | 0 | 0 | 0 | n/a | Direct | Nov 2026 | 0 | EPC B; 6 car spaces available at separate licence
-COMP | C1 | Grade A office, Adelaide Street CBD | 4,200 | 99,750 | 5 | 6 | 0 | Completed letting | Direct | Sep 2026 | 0 | EPC B; 2 car spaces included in rent
-COMP | C2 | Grade A office, CBD larger floor | 9,800 | 215,600 | 10 | 12 | 40,000 | Completed letting | Direct | Jun 2026 | 0 | EPC B; heavy incentive package
-COMP | C3 | Suburban business park office, Belfast outskirts | 3,800 | 47,500 | 5 | 3 | 0 | Completed letting | Adjacent | Mar 2026 | 0 | EPC D; free parking 1:250 sq ft
-COMP | C4 | Grade A office CBD asking | 5,500 | 143,000 | 5 | 0 | 0 | Asking / quoting | Direct | Nov 2026 | 0 | Quoting only; EPC B; incentives usually negotiated
-COMP | C5 | Serviced flex office, strip-out liability | 3,000 | 66,000 | 2 | 0 | 0 | Completed letting | Adjacent | Aug 2025 | 0 | EPC E; flex operator; strip-out on exit
-COMP | C6 | Belfast CBD prime background commentary | 0 | 0 | 0 | 0 | 0 | Market commentary | Adjacent | Q3 2026 | 0 | Agent research: prime headline quoting £25-£27 psf""",
-        "Office",
-    ),
-    "Pack 3: Mallusk / Newtownabbey Industrial & Logistics": (
-        """# ROLE | Ref | Description | Sq ft | Headline rent pa | Term yrs | Rent-free months | Capital contribution | Basis | Similarity | Date | Zone A £psf | Notes
-SUBJECT | S1 | Detached warehouse, Mallusk Belfast, 8 m eaves | 25,000 | 0 | 0 | 0 | 0 | n/a | Direct | Nov 2026 | 0 | 8 m eaves; 6 dock level doors; yard c. 40% of site
-COMP | C1 | Warehouse Mallusk, 8 m eaves | 22,000 | 143,000 | 10 | 3 | 0 | Completed letting | Direct | Sep 2026 | 0 | 8 m eaves; 5 dock doors; good yard
-COMP | C2 | Distribution unit Newtownabbey | 40,000 | 260,000 | 15 | 6 | 0 | Completed letting | Direct | Jun 2026 | 0 | 9 m eaves; 10 dock doors; larger quantum
-COMP | C3 | Industrial unit Duncrue Belfast Harbour | 15,000 | 108,750 | 10 | 0 | 0 | Completed letting | Adjacent | Feb 2026 | 0 | 6 m eaves; tight yard; port-adjacent
-COMP | C4 | Distribution unit Craigavon | 60,000 | 330,000 | 10 | 9 | 0 | Completed letting | Adjacent | Apr 2025 | 0 | 10 m eaves; outer location; historic deal
-COMP | C5 | Warehouse Mallusk quoting | 20,000 | 170,000 | 10 | 0 | 0 | Asking / quoting | Direct | Nov 2026 | 0 | 8 m eaves; quoting only""",
-        "Specialist & Industrial",
-    ),
+# ---------------------------------------------------------------- one-click demo scenarios (SYNTHETIC)
+DEMO_DATE = date(2026, 12, 1)
+SAMPLE_LOG = "belfast_deal_log_SYNTHETIC.xlsx"
+DEMO_SCENARIOS = {
+    "Grade A office — Linen Quarter, Belfast BT2": dict(
+        asset_class="Office", use="Office", direct="Belfast CBD", submarkets=["Belfast CBD", "Belfast suburban"],
+        subject=dict(description="Grade A office suite, Linen Quarter, Belfast BT2", area_sqft=5000, epc="B",
+                     notes="Grade A; open plan; 4 car spaces by separate licence"),
+        scout=dict(cls="Office", loc="Belfast BT1", size="3,000 - 8,000 sq ft", deal="To Let (Quoting Rents)")),
+    "Shop unit — Lisburn Road, Belfast BT9 (Zone A)": dict(
+        asset_class="Retail", use="Retail", direct="Lisburn Road",
+        submarkets=["Lisburn Road", "Lisburn"],
+        subject=dict(description="Ground floor shop, Lisburn Road, Belfast BT9", area_sqft=1500, epc="C",
+                     notes="20 ft frontage; 75 ft depth; A1 retail", itza=(75, 20)),
+        scout=dict(cls="Retail", loc="Lisburn Road, Belfast BT9", size="1,200 - 1,800 sq ft", deal="To Let (Quoting Rents)")),
+    "Warehouse — Mallusk, Newtownabbey BT36": dict(
+        asset_class="Specialist & Industrial", use="Industrial", direct="Mallusk", submarkets=["Mallusk", "Antrim", "Carrickfergus"],
+        subject=dict(description="Detached warehouse, Mallusk, Newtownabbey BT36", area_sqft=25000, epc="B", eaves_m=8,
+                     notes="6 dock-level doors; yard c. 40% of site"),
+        scout=dict(cls="Industrial / Warehouse", loc="Mallusk", size="15,000 - 35,000 sq ft", deal="To Let (Quoting Rents)")),
 }
 
 
-def load_sample(name: str):
-    text, cls = SAMPLE_COMPS[name]
-    subject, comps, _ = parse_comp_table(text, origin="sample")
-    for c in comps:
-        c["source"] = "Sample pack (synthetic)"
-    return subject, comps, cls
+def load_scenario(name: str, samples_dir: str):
+    """Subject + matching deal-log evidence + location-matched synthetic quoting rents, as at DEMO_DATE."""
+    from .calcs import itza
+    sc = DEMO_SCENARIOS[name]
+    path = f"{samples_dir}/{SAMPLE_LOG}"
+    with open(path, "rb") as fh:
+        df = read_upload(SAMPLE_LOG, fh.read())
+    mapping = auto_map(df.columns)
+    df = df[df[mapping["use"]].astype(str) == sc["use"]]
+    df = df[df[mapping["submarket"]].astype(str).isin(sc["submarkets"])]
+    deals, _ = apply_mapping(df, mapping, direct_submarket=sc["direct"])
+    quotes = rows_from_scout(scout_fallback(sc["scout"], n=3), DEMO_DATE)
+    subj = dict(sc["subject"])
+    depth_front = subj.pop("itza", None)
+    subject = blank_subject(**subj)
+    if depth_front:
+        subject["itza_sqft"] = round(itza(*depth_front)[0])
+    return subject, append_comps([], deals + quotes, "add"), sc["asset_class"], DEMO_DATE
+
+
+# ---------------------------------------------------------------- blank deal-log template
+TEMPLATE_HEADERS = ["Address", "Town", "Sub-market", "Use", "Tenant", "Area (sq ft)", "Headline rent (£ pa)", "Term (years)",
+                    "First break (year)", "Rent free (months)", "Capital contribution (£)", "Deal status", "Date",
+                    "Zone A (£/sq ft)", "EPC", "Eaves (m)", "Source", "Confidential", "Notes"]
+
+
+def template_xlsx() -> bytes:
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Deal log"
+    ws.append(TEMPLATE_HEADERS)
+    ws.append(["EXAMPLE — 12 Example Street (delete this row)", "Belfast BT1", "Belfast CBD", "Office", "Example Occupier Ltd",
+               4000, 96000, 10, 5, 6, 0, "Completed", date(2026, 9, 1), None, "B", None, "Internal deal log", "N",
+               "Grade A; 2 car spaces"])
+    for c in ws[1]:
+        c.font, c.fill = Font(bold=True, color="FFFFFF"), PatternFill("solid", fgColor="181719")
+    ws["M2"].number_format = "dd/mm/yyyy"
+    for col, w in zip("ABCDEFGHIJKLMNOPQRS", [40, 14, 18, 12, 22, 12, 16, 11, 14, 14, 18, 16, 12, 14, 6, 9, 18, 12, 40]):
+        ws.column_dimensions[col].width = w
+    ws.freeze_panes = "A2"
+    notes = wb.create_sheet("README")
+    for line in ["One row per deal. Required: Address, Area (sq ft), Headline rent (£ pa).",
+                 "Deal status: Completed / Signed, Heads agreed / Under offer, Quoting / Asking, or Market commentary.",
+                 "Dates as real Excel dates (or 2026-09-01 / Sep 2026). Confidential: Y or N.",
+                 "Sub-market lets the app tag deals in the subject's sub-market as Direct and the rest as Adjacent.",
+                 "Other header names also work — the app matches common synonyms and lets you map columns by hand."]:
+        notes.append([line])
+    notes.column_dimensions["A"].width = 110
+    import io as _io
+    buf = _io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
 
 
 # ---------------------------------------------------------------- Category B scout
@@ -380,48 +415,82 @@ RULES:
 6. Use Northern Ireland terminology (LPS, NAV, Business Tenancies (NI) Order 1996) where relevant.
 """
 
-# Synthetic, clearly-labelled offline sample comps: (property, location, sq ft, rent pa, price, spec)
+# Synthetic, clearly-labelled offline sample listings (NOT real): (property, location, sq ft, rent pa, price, spec, Zone A £psf)
 SCOUT_FALLBACK = {
     "Retail": [
-        ("Ground floor retail unit", "Lisburn Road, Belfast BT9", 1650, 49500, 650000, "Prime frontage; A1/A3 consent; fitted"),
-        ("High street shop", "Bow Street, Lisburn BT28", 1800, 32400, 420000, "Secondary pitch; basement storage"),
-        ("Retail unit with first floor", "Church Street, Ballymena BT43", 2200, 28600, 360000, "Corner unit; part vacant first floor"),
-        ("Retail park unit", "Sprucefield, Lisburn BT27", 10000, 125000, 1650000, "Overall basis; service charge £2.10 psf; turnover rent flag"),
+        ("Ground floor shop, fitted", "Lisburn Road, Belfast BT9", 1550, 49600, 640000, "Good pitch; A1/A3 consent; fitted", 72),
+        ("Mid-terrace shop", "Lisburn Road, Belfast BT9", 1300, 39000, 520000, "Secondary end of Lisburn Road", 62),
+        ("Prime unit", "Donegall Place, Belfast BT1", 3500, 175000, 2400000, "Prime city centre pitch", 160),
+        ("Shop with upper floors", "Bow Street, Lisburn BT28", 1900, 36100, 450000, "Lisburn prime pitch; storage above", 46),
+        ("Retail unit", "Main Street, Bangor BT20", 1400, 21000, 280000, "Town centre; secondary", 34),
+        ("Shop unit", "Hill Street, Newry BT34", 1600, 28800, 360000, "Newry core pitch", 42),
+        ("Corner shop", "Ferryquay Street, Derry~Londonderry BT48", 1500, 25500, 330000, "Walled city; good footfall", 40),
+        ("Retail park unit", "Sprucefield, Lisburn BT27", 10000, 125000, 1650000, "Overall basis; service charge £2.10 psf", 0),
     ],
     "Office": [
-        ("Grade A open-plan suite", "Linen Quarter, Belfast BT1", 4200, 99750, 1350000, "EPC B; 2 car spaces; raised floors"),
-        ("Second floor office suite", "Great Victoria Street, Belfast BT2", 3000, 51000, 680000, "Grade B; EPC C; lift; no parking"),
-        ("Business park office", "Dundonald, Belfast BT16", 3800, 47500, 640000, "Suburban business park; EPC D; free parking 1:250 sq ft"),
-        ("Refurbished office floor", "Lisburn BT28", 2500, 35000, 470000, "EPC C; 10 car spaces; Cat A fit-out"),
+        ("Grade A open-plan suite", "Linen Quarter, Belfast BT2", 4200, 107100, 1450000, "Grade A; EPC B; 2 car spaces", 0),
+        ("Refurbished upper floor", "Donegall Square, Belfast BT1", 6000, 144000, 1900000, "Grade A refurbishment; EPC A", 0),
+        ("Second floor suite", "Great Victoria Street, Belfast BT2", 3000, 51000, 680000, "Grade B; EPC C; no parking", 0),
+        ("Waterfront floor", "Lanyon Place, Belfast BT1", 9000, 234000, 3100000, "Grade A; EPC A; quoting", 0),
+        ("Business park office", "Weavers Court, Belfast BT12", 3200, 46400, 600000, "Suburban business park; EPC C; parking", 0),
+        ("Office building", "Dundonald, Belfast BT16", 3800, 47500, 640000, "Suburban; EPC D; free parking", 0),
+        ("Town centre offices", "Bachelors Walk, Lisburn BT28", 2500, 33750, 450000, "EPC C; 10 car spaces", 0),
+        ("Upper floor offices", "Hill Street, Newry BT34", 2200, 26400, 330000, "EPC D; lift", 0),
     ],
     "Industrial / Warehouse": [
-        ("Detached warehouse", "Mallusk, Newtownabbey BT36", 22000, 143000, 2100000, "8 m eaves; 5 dock doors; secure yard"),
-        ("Distribution unit", "Newtownabbey BT36", 40000, 260000, 3900000, "9 m eaves; 10 dock doors; larger quantum"),
-        ("Industrial unit", "Duncrue, Belfast BT3", 15000, 108750, 1500000, "6 m eaves; tight yard; port-adjacent"),
-        ("Trade counter unit", "Boucher Road, Belfast BT12", 5000, 40000, 560000, "5.5 m eaves; showroom frontage"),
+        ("Detached warehouse", "Mallusk, Newtownabbey BT36", 24000, 162000, 2300000, "8 m eaves; 4 dock doors; secure yard", 0),
+        ("Modern distribution unit", "Global Point, Newtownabbey BT36", 45000, 315000, 4400000, "10 m eaves; 8 dock doors; EPC A", 0),
+        ("Mid-terrace industrial unit", "Mallusk, Newtownabbey BT36", 12000, 81000, 1100000, "7 m eaves; roller doors; shared yard", 0),
+        ("Industrial unit", "Duncrue, Belfast BT3", 15000, 108750, 1500000, "6 m eaves; tight yard; port-adjacent", 0),
+        ("Warehouse", "Kilbegs, Antrim BT41", 18000, 112500, 1500000, "8 m eaves; good yard", 0),
+        ("Trade counter unit", "Boucher Road, Belfast BT12", 5000, 42500, 600000, "5.5 m eaves; showroom frontage", 0),
+        ("Industrial unit", "Carnbane, Newry BT35", 16000, 88000, 1150000, "7 m eaves; yard", 0),
+        ("Warehouse", "Trooperslane, Carrickfergus BT38", 10000, 60000, 800000, "6.5 m eaves; limited yard", 0),
     ],
     "Residential / Land": [
-        ("Block of 6 apartments (investment)", "Malone Road, Belfast BT9", 5400, 72000, 1050000, "Fully let; gross yield c. 6.9%; service charge leakage to check"),
-        ("HMO investment", "Stranmillis, Belfast BT9", 3200, 48000, 690000, "Student let; 8 rooms; HMO licensing to confirm"),
-        ("Residential development site", "Lisburn BT27", 0, 0, 1800000, "2.1 acres; outline planning for 28 units; NI Water capacity to confirm"),
-        ("Edge-of-settlement land", "Newtownabbey BT36", 0, 0, 950000, "4 acres; zoned housing; abnormal ground costs likely"),
+        ("Block of 6 apartments (investment)", "Malone Road, Belfast BT9", 5400, 72000, 1050000, "Fully let; gross yield c. 6.9%", 0),
+        ("HMO investment", "Stranmillis, Belfast BT9", 3200, 48000, 690000, "Student let; 8 rooms; HMO licensing to confirm", 0),
+        ("Residential development site", "Lisburn BT27", 0, 0, 1800000, "2.1 acres; outline planning for 28 units", 0),
+        ("Edge-of-settlement land", "Newtownabbey BT36", 0, 0, 950000, "4 acres; zoned housing; abnormal ground costs likely", 0),
+        ("Townhouse terrace (4 units)", "Bangor BT20", 4000, 43200, 640000, "Fully let; older stock", 0),
+        ("Apartment block (12 units)", "Derry~Londonderry BT48", 9000, 99000, 1450000, "Fully let; service charge leakage to check", 0),
     ],
     "Specialist / Leisure": [
-        ("Gym / leisure unit", "Boucher Road, Belfast BT12", 12000, 96000, 1300000, "Former fitness operator; high ceiling; FMOP needed"),
-        ("Day nursery premises", "Lisburn BT28", 4500, 54000, 720000, "Purpose-built; registered childcare use; trading-based value"),
-        ("Hotel (30 bedrooms)", "Antrim BT41", 0, 0, 2400000, "Trading hotel; accounts needed; profits method"),
-        ("Car wash / forecourt site", "Newtownards BT23", 0, 0, 850000, "Trading site; FMOP; licence to confirm"),
+        ("Gym / leisure unit", "Boucher Road, Belfast BT12", 12000, 96000, 1300000, "Former fitness operator; FMOP needed", 0),
+        ("Day nursery premises", "Lisburn BT28", 4500, 54000, 720000, "Purpose-built; trading-based value", 0),
+        ("Hotel (30 bedrooms)", "Antrim BT41", 0, 0, 2400000, "Trading hotel; accounts needed; profits method", 0),
+        ("Car wash / forecourt site", "Newtownards BT23", 0, 0, 850000, "Trading site; FMOP; licence to confirm", 0),
+        ("Restaurant unit", "Cathedral Quarter, Belfast BT1", 3000, 60000, 800000, "Fitted; extraction installed", 0),
     ],
 }
 
 
-def scout_fallback(p: dict):
+def _band_mid(size: str) -> float:
+    nums = [float(n.replace(",", "")) for n in re.findall(r"\d[\d,]*", size or "")]
+    return sum(nums[:2]) / len(nums[:2]) if nums else 0.0
+
+
+def scout_fallback(p: dict, n: int = 5):
+    """Synthetic listings, ranked by match to the location typed, then closeness to the size band."""
+    import math
+    loc = str(p.get("loc") or "").lower()
+    tokens = {t for t in re.findall(r"[a-z~]+|bt\d{1,2}", loc) if len(t) >= 3 or t.startswith("bt")}
+    tokens -= {"the", "and", "road", "street", "city", "centre", "northern", "ireland"}
+    mid = _band_mid(p.get("size"))
+    scored = []
+    for i, (prop, l, area, rent, price, spec, za) in enumerate(SCOUT_FALLBACK[p["cls"]]):
+        words = set(re.findall(r"[a-z~]+|bt\d{1,2}", l.lower()))
+        score = sum(2 if t.startswith("bt") else 1 for t in tokens if t in words or (not t.startswith("bt") and t in l.lower()))
+        size_gap = abs(math.log(area / mid)) if area and mid else 1.0
+        scored.append((-score, size_gap, i))
     rows = []
-    for prop, loc, area, rent, price, spec in SCOUT_FALLBACK[p["cls"]]:
+    for _, _, i in sorted(scored)[:n]:
+        prop, l, area, rent, price, spec, za = SCOUT_FALLBACK[p["cls"]][i]
         sale = p["deal"] == DEAL_TYPES[1]
-        rows.append(dict(property=prop, location=loc, area=float(area), rent=float(rent),
+        rows.append(dict(property=prop, location=l, area=float(area), rent=float(rent),
                          price=float(price) if sale else 0.0, psf=(rent / area if area and rent else 0.0),
-                         spec=spec, source="Offline sample (SYNTHETIC — not a live listing)"))
+                         spec=spec + (f"; Zone A £{za}/sq ft quoting" if za else ""), zone_a=float(za),
+                         source="Offline sample (SYNTHETIC — not a live listing)"))
     return rows
 
 
@@ -451,7 +520,8 @@ def rows_from_scout(rows, today: date | None = None):
         if r["price"]:
             notes.append(f"Asking price £{r['price']:,.0f}" + (f" (£{r['price'] / r['area']:,.0f}/sq ft)" if r["area"] else ""))
         out.append(blank_comp(origin="scout", description=f"{r['property']}, {r['location']}", area_sqft=r["area"],
-                              headline_rent_pa=r["rent"], basis="Asking / quoting", similarity="Direct",
+                              headline_rent_pa=r["rent"], zone_a_psf=r.get("zone_a", 0.0), basis="Asking / quoting",
+                              similarity="Direct",
                               date=today.replace(day=1), source=r["source"], notes=" · ".join(x for x in notes if x)))
     return out
 

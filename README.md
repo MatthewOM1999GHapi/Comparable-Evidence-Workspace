@@ -1,7 +1,17 @@
 # Comparable Evidence Workspace
 
-A Streamlit tool for Northern Ireland commercial property valuers. It gathers, grades and analyses letting evidence for a
-valuation in line with the RICS Red Book, then produces a draft for a **RICS Registered Valuer** to review.
+**From the agency deal log to a defensible adopted rent in minutes.** It's a Streamlit tool for Northern Ireland commercial
+property valuers. It gathers letting evidence, grades it into RICS Category A/B/C, quantifies the adjustments and adopts a
+rent, then exports a Word note and a live-formula Excel schedule for a RICS Registered Valuer to review.
+
+**Live demo:** _add your Render URL here_. Open it, pick a **Demo scenario** and click **Load scenario**: no API key or
+upload is needed. All demo data is **synthetic**.
+
+| Evidence | Analysis & adopted rent | Retail on Zone A |
+|---|---|---|
+| ![Evidence tab](docs/screenshots/evidence.png) | ![Analysis tab](docs/screenshots/analysis-office.png) | ![Retail Zone A analysis](docs/screenshots/analysis-retail-zone-a.png) |
+
+## What it does
 
 - **Import the agency deal log** (.xlsx / .csv). Completed lettings from your own agency team become Category A evidence.
 - **Scout public quoting rents** (Category B). This uses Gemini with Google Search grounding; offline it falls back to clearly labelled synthetic samples. Nothing is scraped.
@@ -12,6 +22,11 @@ valuation in line with the RICS Red Book, then produces a draft for a **RICS Reg
 - **Retail Zone A / ITZA** analysis, with a zoning helper that halves back.
 - **Exports:** a Word note (*Comparable Evidence Schedule & Rental Analysis*) and an Excel comp schedule with live formulas. Confidential comps can be anonymised.
 - **Save / load a job** as JSON.
+- **A valuation (as at) date.** Category A status, time adjustments and the exports are all measured from it, so retrospective valuations work.
+- **Three one-click demo scenarios**, all synthetic:
+  - a Grade A office in the Linen Quarter;
+  - a Lisburn Road shop analysed on Zone A;
+  - a Mallusk warehouse.
 
 > Everything here is preliminary analysis. A RICS Registered Valuer must verify all evidence, measurements and
 > adjustments before use in any valuation.
@@ -50,7 +65,7 @@ Pasted text is **redacted locally** before any API call: company names, postcode
 
 ## Deal-log import format
 
-Upload any .xlsx or .csv with one deal per row; for workbooks, the widest sheet that isn't a README is used. Headers are matched
+Download the **blank deal-log template** from the Import tab, or upload any .xlsx or .csv with one deal per row; for workbooks, the widest sheet that isn't a README is used. Headers are matched
 automatically using the synonyms below, and any column can be re-mapped by hand in **Column mapping**.
 **Required:** address, area and rent.
 
@@ -78,11 +93,13 @@ automatically using the synonyms below, and any column can be re-mapped by hand 
 
 ### Synthetic sample data
 
-`samples/belfast_deal_log_SYNTHETIC.xlsx` (and the `.csv` copy) hold **28 FICTIONAL deals** for 2025–26:
-- Belfast CBD offices;
-- Weavers Court and other suburban offices;
-- Mallusk, Antrim and Carrickfergus industrial;
-- Belfast, Lisburn and Bangor retail with Zone A.
+`samples/belfast_deal_log_SYNTHETIC.xlsx` (and the `.csv` copy) hold **45 FICTIONAL deals** for 2025–26:
+- Belfast CBD offices, Weavers Court and other suburban offices, and a Derry~Londonderry office;
+- Mallusk, Antrim, Carrickfergus and Newry industrial;
+- Lisburn Road, Belfast city centre, Lisburn, Bangor, Newry and Derry~Londonderry retail with Zone A;
+- a market-commentary row for each demo sub-market.
+
+The offline scout draws on a separate set of synthetic quoting listings across NI, ranked by the location and size typed.
 
 They include rent-free periods, capital contributions, breaks, quoting vs agreed vs completed deals and confidential flags.
 Street names are real places, but **no row describes a real transaction, tenant or confidential term**. Occupiers are
@@ -94,7 +111,7 @@ Street names are real places, but **no row describes a real transaction, tenant 
 - **Net effective rent:** a single function, `valuer.calcs.net_effective`, is used everywhere. Rent-free periods and capital contributions are spread over the **term certain to the first break**:
   `NER = (rent × (T − rent-free years) − contribution) / T`.
   An optional sidebar toggle discounts the rent stream monthly in advance at a chosen rate and annuitises it back over T. At 0% the discounted figure equals the straight-line one.
-- **RICS hierarchy:**
+- **RICS hierarchy** (ages measured at the valuation date):
   - **A** = completed, direct, no more than 12 months old.
   - **B** = asking / agreed / historic / indirect.
   - **C** = market commentary or no transaction detail.
@@ -167,27 +184,26 @@ tests/                 pytest + AppTest suite
 ```
 
 ## 5-minute demo script
-
 1. **Frame it (30 s).** "Valuers spend hours assembling comparables from deal logs, agents and listings. This puts them in one
    RICS-graded grid and gets to a defensible adopted rent." Point out the governance chips: redaction, NI context, Red Book.
-2. **Subject (30 s).** On **Evidence**, type the subject into the grid, e.g. *Grade A office, Linen Quarter, Belfast BT2*,
-   5,000 sq ft, EPC B.
-3. **Deal log → Category A (1 min).** Under **Import deal log**, click **Use the SYNTHETIC sample deal log**.
-   - Open **Column mapping** to show that headers like "Rent (£ per annum)" were matched automatically.
-   - Keep only **Office**, and set the subject's sub-market to **Belfast CBD**.
-   - The preview shows the A/B/C split. Click **Import**.
-   - "Your agency team's completed lettings become Category A evidence."
-4. **Category B scout (45 s).** Under **Category B scout**, click **Scout**.
-   - The listings are **added** to the deal-log evidence, not replacing it, and their refs continue the numbering.
-   - Note the Cat B governance banner, and the synthetic label when you're offline.
+2. **Load a worked example (30 s).** On **Evidence**, choose *Grade A office — Linen Quarter* and click **Load scenario**. The
+   subject, 16 synthetic comparables and the valuation date (1 Dec 2026) load in one click.
+3. **Deal log → Category A (1 min).** Show the grid's Origin column: *Import* rows came from the deal log, and *Scout* rows are quoting rents.
+   Under **Import deal log**:
+   - click **Use the SYNTHETIC sample deal log**;
+   - open **Column mapping** to show that headers like "Rent (£ per annum)" were matched automatically;
+   - show the use filter and the sub-market picker (*Belfast CBD* = Direct).
+   - Line: "Your agency team's completed lettings become Category A evidence." Mention the blank template download.
+4. **Category B scout (30 s).** Type *Lisburn* and click **Scout**. The listings are **added**, not replacing the evidence, and their refs
+   continue the numbering. Note the Category B governance banner.
 5. **Analysis (1 min 30 s).** Open **Analysis & adopted rent**.
    - Walk through the KPIs, the evidence-mix donut and the adjusted £/sq ft chart.
-   - Edit one adjustment, e.g. set C3's location to +2.5%, and watch the adopted rate and rationale update.
-   - Show the matrix, a comparable's detail (incentives spread to the break), and the flags and checklist.
-   - Optionally toggle **Override adopted rate**.
-6. **Calculators (20 s).** The NER and yield calculators are prefilled from the adopted rent. Show the "headline needed" line by adding 6 months rent-free.
+   - Edit one adjustment and watch the adopted rate and rationale update.
+   - Move the **valuation date** a year forward: deals drop from Category A to B and the time adjustments change.
+   - Show the matrix and a comparable's detail (incentives spread to the break).
+6. **Retail (30 s).** Load the *Lisburn Road* scenario. The analysis switches to Zone A, with the ITZA worked out by halving back.
 7. **Outputs (45 s).** On **Export & save**, download the **Word** note and the **Excel** schedule, and open them.
    - Point out the anonymised confidential deals, and the live formulas in Excel (change a weight and the adopted rent recalculates).
-   - **Save job** to JSON and mention that **Load job** restores it.
+   - **Save job** to JSON.
 8. **Close (10 s).** "Offline-first, nothing scraped, nothing leaves the machine without redaction, and every figure is
    tagged for Registered Valuer sign-off."
