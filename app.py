@@ -413,6 +413,12 @@ def _env_key() -> str:
     return k
 
 
+SAMPLES_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "samples")
+PASTE_EXAMPLE = (
+    "# SYNTHETIC example — offline pipe format (with a Gemini key you can paste free text instead)\n"
+    "COMP | | Office, 2nd Floor, 30 Bedford Street, Belfast BT2 | 3,600 | 86,400 | 10 | 6 | 0 | Completed letting | Direct | Oct 2026 | 0 | Grade A; EPC B\n"
+    "COMP | | Office, 1st Floor, 14 Adelaide Street, Belfast BT2 | 2,900 | 66,700 | 5 | 3 | 0 | Agreed terms | Direct | Nov 2026 | 0 | Grade A; EPC B; under offer\n"
+    "COMP | | Office, Upper floors, 8 Wellington Place, Belfast BT1 | 4,400 | 99,000 | 10 | 0 | 0 | Asking | Direct | Nov 2026 | 0 | Refurbished; EPC C; quoting")
 MODE_AI, MODE_OFF = "Gemini AI (live scout + AI extraction)", "Offline (no API key)"
 ADD, REPLACE = "Add to existing", "Replace"
 CALC_DEFAULTS = dict(
@@ -426,7 +432,7 @@ DEFAULTS = dict(
     api_key_input=_k, mode=MODE_AI if _k else MODE_OFF, asset_class="Office", growth_pa=2.0, discount_on=False,
     discount_rate=7.0, anonymise=True, val_date=date.today(), add_mode=ADD, subject_base=ev.blank_subject(), subject_ver=0, comps_base=[],
     comps_ver=0, adj_base={}, adj_ver=0, adj_refs=None, ai_flags=[], ai_checks=[], s_class=ev.SCOUT_CLASSES[1],
-    s_loc="Belfast BT1", s_size="3,000 - 8,000 sq ft", s_deal=ev.DEAL_TYPES[0], sample_pick=list(ev.SAMPLE_COMPS)[0],
+    s_loc="Belfast BT1", s_size="3,000 - 8,000 sq ft", s_deal=ev.DEAL_TYPES[0], scenario=list(ev.DEMO_SCENARIOS)[0],
     ov_on=False, ov_val=0.0, last_push=None, import_ver=0, **CALC_DEFAULTS)
 for _key, _val in DEFAULTS.items():
     st.session_state.setdefault(_key, _val)
@@ -540,16 +546,24 @@ t_ev, t_an, t_calc, t_out = st.tabs(["📥  Evidence", "📊  Analysis & adopted
 with t_ev:
     if ss.get("flash"):
         note("✅ " + ss.pop("flash"), "info")
-    top1, top2, top3 = st.columns([1, 1.6, .6])
-    top1.selectbox("Asset class", ev.ASSET_CLASSES, key="asset_class")
-    top2.selectbox("Or load a sample pack (SYNTHETIC)", list(ev.SAMPLE_COMPS), key="sample_pick")
-    top3.write("")
-    if top3.button("Load pack", width="stretch", disabled=ss.sample_pick == list(ev.SAMPLE_COMPS)[0]):
-        s_, comps_, cls_ = ev.load_sample(ss.sample_pick)
-        add_evidence(comps_, "sample comparables")
-        set_subject(s_)
-        queue(asset_class=cls_)
-        st.rerun()
+    with st.container(border=True):
+        d1, d2 = st.columns([2.2, 1])
+        d1.selectbox("▶ Demo scenario (SYNTHETIC data — loads a complete worked example)", list(ev.DEMO_SCENARIOS), key="scenario")
+        d2.write("")
+        if d2.button("Load scenario", type="primary", width="stretch"):
+            s_, comps_, cls_, vd_ = ev.load_scenario(ss.scenario, SAMPLES_DIR)
+            set_subject(s_)
+            set_comps(comps_)
+            ss.ai_flags, ss.ai_checks = [], []
+            ss.ov_on = False
+            queue(asset_class=cls_, val_date=vd_)
+            ss.flash = (f"Loaded the demo scenario '{ss.scenario}': {len(comps_)} SYNTHETIC comparables "
+                        f"(deal log + quoting rents) as at {vd_:%d %b %Y}. It replaced any previous evidence. "
+                        "Open the Analysis tab to see the adopted rent.")
+            st.rerun()
+        st.caption("Each scenario fills the subject and the grid from the synthetic deal log and synthetic quoting rents, "
+                   "and sets the valuation date. Or build your own job below.")
+    st.selectbox("Asset class", ev.ASSET_CLASSES, key="asset_class")
 
     # ---- subject
     with st.container(border=True):
@@ -562,7 +576,7 @@ with t_ev:
                                                            help="Include grade/spec words (e.g. 'Grade A', 'prime') — they drive the suggestions"),
                 "area_sqft": st.column_config.NumberColumn("Area (sq ft)", min_value=0, format="%d"),
                 "itza_sqft": st.column_config.NumberColumn("ITZA (sq ft)", min_value=0, format="%d", help="Retail only — use the ITZA helper"),
-                "epc": st.column_config.SelectboxColumn("EPC", options=["", "A", "B", "C", "D", "E", "F", "G"]),
+                "epc": st.column_config.SelectboxColumn("EPC", options=["A", "B", "C", "D", "E", "F", "G"]),
                 "eaves_m": st.column_config.NumberColumn("Eaves (m)", min_value=0, format="%.1f"),
                 "notes": st.column_config.TextColumn("Notes / spec", width="large")})
         subject_raw = ev.subject_raw(sdf)
@@ -598,9 +612,11 @@ with t_ev:
             up = u1.file_uploader("Deal log (.xlsx / .csv)", type=["xlsx", "csv"], key=f"upload_{ss.import_ver}")
             u2.write("")
             if u2.button("Use the SYNTHETIC sample deal log", width="stretch"):
-                path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "samples", "belfast_deal_log_SYNTHETIC.xlsx")
+                path = os.path.join(SAMPLES_DIR, ev.SAMPLE_LOG)
                 with open(path, "rb") as fh:
                     ss.import_src = (os.path.basename(path), fh.read())
+            u2.download_button("Download a blank deal-log template", ev.template_xlsx(), "deal_log_template.xlsx",
+                               "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", width="stretch")
             src = (up.name, up.getvalue()) if up is not None else ss.get("import_src")
             if src:
                 try:
@@ -704,6 +720,8 @@ with t_ev:
         with s_paste:
             st.caption("Optional: paste agent emails, schedules or notes. With a Gemini key the text is redacted locally, then "
                        "extracted into the grid. Offline, use the pipe format below.")
+            st.button("Load an example", on_click=lambda: ss.update(paste_text=PASTE_EXAMPLE),
+                      help="Fills the box with evidence in the offline pipe format")
             st.text_area("Evidence text", key="paste_text", height=160,
                          placeholder="e.g. 'Unit 4 Mallusk let at £6.50 psf, 10 yrs, 3 months free, Sept 2026...'")
             with st.expander("ℹ️ Offline pipe format"):

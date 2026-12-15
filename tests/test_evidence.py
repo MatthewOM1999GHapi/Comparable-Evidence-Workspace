@@ -51,7 +51,7 @@ def test_sample_deal_log_auto_maps_and_imports():
         assert mapping["rent_free_months"] == "Rent Free (mths)"
         assert mapping["break_years"] == "Tenant Break (yr)"
         rows, warns = ev.apply_mapping(df, mapping)
-        assert 25 <= len(rows) <= 30
+        assert 40 <= len(rows) <= 50
         cats = [calcs.rics_category(r, date(2026, 12, 2))[0] for r in rows]
         assert cats.count("A") >= 10 and "B" in cats and "C" in cats
         assert any(r["zone_a_psf"] > 0 for r in rows)
@@ -135,11 +135,40 @@ def test_job_from_json_rejects_other_files():
 
 
 # ---------------------------------------------------------------- samples and pipe parser
-def test_sample_packs_load():
-    for name in list(ev.SAMPLE_COMPS)[1:]:
-        subject, comps, cls = ev.load_sample(name)
-        assert subject["area_sqft"] > 0 and len(comps) >= 5 and cls in ev.ASSET_CLASSES
-        assert all(c["origin"] == "sample" for c in comps)
+def test_demo_scenarios_are_complete_and_consistent():
+    for name, sc in ev.DEMO_SCENARIOS.items():
+        subject, comps, cls, vd = ev.load_scenario(name, os.path.join(ROOT, "samples"))
+        assert vd == date(2026, 12, 1) and cls == sc["asset_class"] and subject["area_sqft"] > 0
+        cats = [calcs.rics_category(c, vd)[0] for c in comps]
+        assert len(comps) >= 10 and cats.count("A") >= 3 and "C" in cats
+        assert {c["origin"] for c in comps} == {"import", "scout"}
+        assert len({c["ref"] for c in comps}) == len(comps)
+        rows, za = calcs.analyse(comps, ev.subject_record(ev.subject_df(subject)), cls, today=vd)
+        assert za == (cls == "Retail")
+        assert calcs.adopted_rent(rows)["value"] > 0
+    retail = ev.load_scenario("Shop unit — Lisburn Road, Belfast BT9 (Zone A)", os.path.join(ROOT, "samples"))[0]
+    assert retail["itza_sqft"] == round(calcs.itza(75, 20)[0])
+
+
+def test_scout_fallback_ranks_by_location_and_is_labelled_synthetic():
+    rows = ev.scout_fallback(dict(cls="Retail", loc="Lisburn BT28", size="1,500 - 2,500", deal=ev.DEAL_TYPES[0]))
+    assert rows[0]["location"].endswith("Lisburn BT28") and len(rows) == 5
+    assert all("SYNTHETIC" in r["source"] for r in rows)
+    mall = ev.scout_fallback(dict(cls="Industrial / Warehouse", loc="Mallusk", size="20,000 - 30,000", deal=ev.DEAL_TYPES[0]))
+    assert "Mallusk" in mall[0]["location"] and "Mallusk" in mall[1]["location"]
+    assert any(r["zone_a"] > 0 for r in rows)
+    assert ev.rows_from_scout(rows)[0]["zone_a_psf"] > 0
+
+
+def test_blank_template_round_trips_through_import():
+    import io
+    df = pd.read_excel(io.BytesIO(ev.template_xlsx()), sheet_name="Deal log")
+    mapping = ev.auto_map(df.columns)
+    assert all(mapping[k] for k, (_, _, req) in ev.IMPORT_TARGETS.items() if req)
+    assert all(mapping[k] for k in ("term_years", "break_years", "rent_free_months", "capital_contribution", "basis", "date",
+                                    "zone_a_psf", "submarket", "confidential"))
+    rows, _ = ev.apply_mapping(df, mapping)
+    assert rows[0]["headline_rent_pa"] == 96000 and rows[0]["break_years"] == 5
 
 
 def test_import_direct_only_in_subject_submarket():

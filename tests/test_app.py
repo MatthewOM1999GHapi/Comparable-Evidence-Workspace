@@ -45,21 +45,21 @@ def test_import_synthetic_deal_log_gives_category_a_evidence():
     at = new_app()
     click(at, "SYNTHETIC sample deal log")
     assert any("SYNTHETIC demo data" in m.value for m in at.markdown)
-    click(at, "Import 28 deals")
+    click(at, "Import 45 deals")
     c = comps(at)
-    assert len(c) == 28 and all(x["origin"] == "import" for x in c)
-    assert len({x["ref"] for x in c}) == 28
+    assert len(c) == 45 and all(x["origin"] == "import" for x in c)
+    assert len({x["ref"] for x in c}) == 45
 
 
 def test_scout_appends_and_does_not_overwrite_existing_evidence():
     at = new_app()
     click(at, "SYNTHETIC sample deal log")
-    click(at, "Import 28 deals")
+    click(at, "Import 45 deals")
     before = [(x["ref"], x["description"]) for x in comps(at)]
     click(at, "Scout public NI comparables")
     after = comps(at)
-    assert [(x["ref"], x["description"]) for x in after[:28]] == before
-    scouted = after[28:]
+    assert [(x["ref"], x["description"]) for x in after[:45]] == before
+    scouted = after[45:]
     assert scouted and all(x["origin"] == "scout" and x["basis"] == "Asking / quoting" for x in scouted)
     assert len({x["ref"] for x in after}) == len(after)
     # the scout filled the blank subject with an editable record
@@ -79,20 +79,19 @@ def test_replace_mode_replaces_evidence():
 
 def test_retail_sample_pack_uses_zone_a_and_itza_helper():
     at = new_app()
-    at.selectbox(key="sample_pick").set_value("Pack 1: Belfast / Lisburn Retail (Lisburn Road ITZA)")
+    at.selectbox(key="scenario").set_value("Shop unit — Lisburn Road, Belfast BT9 (Zone A)")
     run(at)
-    click(at, "Load pack")
+    click(at, "Load scenario")
     assert at.session_state["asset_class"] == "Retail"
     assert any("Zone A (ITZA)" in m.value for m in at.markdown)
+    assert at.session_state["subject_current"]["itza_sqft"] == 738
     click(at, "Use as subject ITZA")
     assert at.session_state["subject_current"]["itza_sqft"] > 0
 
 
 def test_adopted_rent_feeds_calculators():
     at = new_app()
-    at.selectbox(key="sample_pick").set_value("Pack 2: Belfast Office (CBD Grade A vs suburban vs flex)")
-    run(at)
-    click(at, "Load pack")
+    click(at, "Load scenario")  # default scenario: Grade A office
     adopted = at.session_state["_last_adopted"]
     area = at.session_state["subject_current"]["area_sqft"]
     assert adopted and area
@@ -134,7 +133,7 @@ def test_valuation_date_changes_categories():
     import datetime as dt
     at = new_app()
     click(at, "SYNTHETIC sample deal log")
-    click(at, "Import 28 deals")
+    click(at, "Import 45 deals")
     at.date_input(key="val_date").set_value(dt.date(2026, 12, 1))
     run(at)
     n_a_now = sum(1 for m in at.markdown if "Cat A</span>" in m.value)
@@ -143,3 +142,32 @@ def test_valuation_date_changes_categories():
     n_a_later = sum(1 for m in at.markdown if "Cat A</span>" in m.value)
     assert any("As at 01 Jun 2028" in m.value for m in at.markdown)
     assert n_a_now > n_a_later
+
+
+@pytest.mark.parametrize("name", ["Grade A office — Linen Quarter, Belfast BT2", "Shop unit — Lisburn Road, Belfast BT9 (Zone A)",
+                                  "Warehouse — Mallusk, Newtownabbey BT36"])
+def test_each_demo_scenario_loads_complete_example(name):
+    import datetime as dt
+    at = new_app()
+    at.selectbox(key="scenario").set_value(name)
+    run(at)
+    click(at, "Load scenario")
+    assert at.session_state["val_date"] == dt.date(2026, 12, 1)
+    assert len(comps(at)) >= 10 and at.session_state["subject_current"]["area_sqft"] > 0
+    assert at.session_state["_last_adopted"] > 0
+    assert any("SYNTHETIC" in m.value for m in at.markdown)
+
+
+def test_scenario_replaces_previous_evidence():
+    at = new_app()
+    click(at, "Scout public NI comparables")
+    click(at, "Load scenario")
+    assert all(c["origin"] in ("import", "scout") for c in comps(at))
+    assert len({c["ref"] for c in comps(at)}) == len(comps(at))
+
+
+def test_paste_example_parses_offline():
+    at = new_app()
+    click(at, "Load an example")
+    click(at, "Extract into the grid")
+    assert len(comps(at)) == 3 and {c["basis"] for c in comps(at)} == {"Completed letting", "Agreed terms / under offer", "Asking / quoting"}
